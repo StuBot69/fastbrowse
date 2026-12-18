@@ -51,7 +51,7 @@ Answers that can't be traced to words on the page aren't kept. Error pages and b
 
 ## Works with
 
-[BotLeash](https://github.com/StuBot69/camofox-browser/tree/botleash), which holds anything an agent tries to send until a person says yes. They're separate tools, and FastBrowse can use BotLeash's browser.
+[BotLeash](https://github.com/StuBot69/botleash), which holds anything an agent tries to send until a person says yes. They're separate tools, and FastBrowse can use BotLeash's browser.
 
 ## Other tools in this repo: eyes-first image hunting
 
