@@ -34,4 +34,8 @@ phase5/runs/da-*/
 phase5/runs/unsplash-*/
 phase5/runs/probe-*/
 phase5/runs/pixabay-sexy-*/
+# fb shot output dirs (generated per run: PNG + per-URL JSON + shot-receipt.json)
+shots-*/
 .serena/
+# page memory: what this install has read (local state)
+page-memory/

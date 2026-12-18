@@ -28,11 +28,21 @@ Env vars (or `.env` in the repo root):
                            Reasoning VL models spend most of the budget on
                            reasoning_content — too low a cap returns
                            content=None and reads as a false negative.
+  FASTBROWSE_TEXT_URL      OpenAI-compatible chat-completions endpoint for page
+                           memory: writes the saved notes and answers
+                           `fb read --ask` (default: unset — `fb read` then
+                           gives the whole text every time)
+  FASTBROWSE_TEXT_MODEL    model id that endpoint serves
+  FASTBROWSE_TEXT_API_KEY  optional bearer token for it
+  FASTBROWSE_TEXT_EXTRA    extra request fields as JSON, e.g. to turn a
+                           reasoning model's thinking off
+  FASTBROWSE_MEMORY_DIR    where page memory lives (default: page-memory/)
   FASTBROWSE_PICS_DIR      where finished downloads get copied
                            (default: ~/Downloads/pictures)
   FASTBROWSE_ENGINE        camofox | chromium (default: camofox)
   FASTBROWSE_NO_VISION     1 = skip vision looks entirely (scorer fallback)
 """
+import json
 import os
 from pathlib import Path
 
@@ -98,6 +108,14 @@ LOCAL_MODEL = os.environ.get(
     "nvidia/nemotron-3.5-super-vl-120b-a12b")
 LOCAL_API_KEY = os.environ.get("FASTBROWSE_LOCAL_API_KEY", "")
 LOCAL_MAX_TOKENS = int(os.environ.get("FASTBROWSE_LOCAL_MAX_TOKENS", "1200"))
+
+# Page memory (`fb read`, `fb mcp`): a small text model writes the notes.
+TEXT_URL = os.environ.get("FASTBROWSE_TEXT_URL", "")
+TEXT_MODEL = os.environ.get("FASTBROWSE_TEXT_MODEL", "")
+TEXT_API_KEY = os.environ.get("FASTBROWSE_TEXT_API_KEY", "")
+TEXT_EXTRA = json.loads(os.environ.get("FASTBROWSE_TEXT_EXTRA") or "{}")
+MEMORY_DIR = Path(os.environ.get("FASTBROWSE_MEMORY_DIR",
+                                 str(REPO_ROOT / "page-memory")))
 
 PICS_DIR = Path(os.environ.get("FASTBROWSE_PICS_DIR",
                                str(Path.home() / "Downloads" / "pictures")))

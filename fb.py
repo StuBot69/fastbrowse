@@ -11,6 +11,12 @@ harness bots, and free-model workers.
       Blind replay of a LEARNED href (no hunt, hybrid gate only).
   fb verify <file> --ask "..."
       Eyes on a file via the vision endpoint. Prints YES/NO + sentence.
+  fb read <url> [--full] [--ask "..."]
+      Read a page. Repeat visits give a saved note + what changed, or
+      reuse an answer whose passage still stands. Exits 1 if the page or
+      the answer could not be had.
+  fb mcp
+      The same as an `open_page` tool for any MCP harness.
   fb sites
       Learned site knowledge (sites/<domain>/): selectors, last_verified,
       needs_relearn flags.
@@ -158,9 +164,20 @@ def cmd_doctor(_args) -> int:
     ok("fallback vision", fb,
        _show_model(fb_config.FALLBACK_MODEL) if fb
        else "unset/unreachable — see .env.example")
-    if not pv and not fb:
+    lv = fb_config.local_available(timeout=5)
+    ok("local vision", lv,
+       _show_model(fb_config.LOCAL_MODEL) if lv
+       else "unset/unreachable — see .env.example")
+    if not (pv or fb or lv):
         print("  -> hunts run degraded (first-result, receipt SKIP). "
               "See .env.example.")
+    elif not (pv or fb) and lv:
+        print("  -> primary+fallback down: using LOCAL vision tier "
+              "(counts against the shared free-tier pool).")
+    tm = bool(fb_config.TEXT_URL) and fb_config._probe(
+        fb_config.TEXT_URL, 5, fb_config.TEXT_API_KEY)
+    ok("page memory model", tm, _show_model(fb_config.TEXT_MODEL) if tm
+       else "unset/unreachable — fb read gives whole pages")
     sys.path.insert(0, str(PHASE5))
     import site_store
     sites = site_store.all_sites()
@@ -251,6 +268,31 @@ def cmd_shot(args) -> int:
     (outdir_path / "shot-receipt.json").write_text(json.dumps(receipt, indent=1))
     print(f"fb shot done: {receipt['ok']}/{receipt['total']} ok -> {outdir_path}")
     return 0 if receipt['ok'] == receipt['total'] else 1
+
+
+def cmd_read(args) -> int:
+    """Read one page through page memory."""
+    import page_memory
+    reader = page_memory.Reader(page_memory.Browser(args.engine))
+    try:
+        if args.ask:
+            r = reader.ask(args.url, args.ask)
+            print(r["answer"] or f"ERROR: {r.get('error', 'no answer')}")
+        else:
+            r = reader.read(args.url, args.full)
+            print(r["text"])
+    finally:
+        reader.close()
+    extra = f", {r['in']} tokens read" if args.ask else f", {len(r['text']):,} characters"
+    print(f"[{r['how']}, ready in {r['ready_s']}s{extra}]", file=sys.stderr)
+    return 0 if r["ok"] else 1
+
+
+def cmd_mcp(_args) -> int:
+    """Serve page memory to a harness over stdin/stdout."""
+    import page_memory
+    page_memory.serve()
+    return 0
 
 
 def _detect_stub(page) -> str:
@@ -408,6 +450,15 @@ def main() -> None:
     u.set_defaults(fn=cmd_rules)
     d = sub.add_parser("doctor", help="health check: venv, browsers, vision")
     d.set_defaults(fn=cmd_doctor)
+    rd = sub.add_parser("read", help="read a page; repeats cost only what changed")
+    rd.add_argument("url")
+    w = rd.add_mutually_exclusive_group()
+    w.add_argument("--full", action="store_true", help="whole page with its tabs and links")
+    w.add_argument("--ask", default=None, help="one question to answer from the page")
+    rd.add_argument("--engine", default=None, choices=["camofox", "chromium"])
+    rd.set_defaults(fn=cmd_read)
+    mc = sub.add_parser("mcp", help="page memory as an MCP tool (open_page)")
+    mc.set_defaults(fn=cmd_mcp)
     sh = sub.add_parser("shot", help="screenshot one or more URLs with camofox/chromium")
     sh.add_argument("urls", nargs="+", help="URL(s) to screenshot, or @file to read list from file")
     sh.add_argument("--out", default=None, help="output directory name under phase5/runs/")
